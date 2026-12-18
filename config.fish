@@ -51,17 +51,21 @@ alias vi='nvim'
 alias rm='trash'
 alias ls='lsd'
 alias tl8="tmux select-layout 'a87a,159x49,0,0[159x24,0,0{39x24,0,0,0,39x24,40,0,1,39x24,80,0,2,39x24,120,0,3},159x24,0,25{39x24,0,25,4,39x24,40,25,5,39x24,80,25,6,39x24,120,25,7}]'"
-function tl7
+# 左に上下分割の列を N 個、右端に縦長 1 列 (ペイン数 = 2N+1)
+function __tmux_split_cols_layout
     python3 -c '
-import subprocess
+import subprocess, sys
+
+n = int(sys.argv[1])
+ncols = n + 1
 
 w, h = map(int, subprocess.check_output(
     ["tmux", "display-message", "-p",
      "#{window_width} #{window_height}"]
 ).split())
 
-widths = [(w - 3) // 4 + (i < (w - 3) % 4)
-          for i in range(4)]
+widths = [(w - n) // ncols + (i < (w - n) % ncols)
+          for i in range(ncols)]
 
 top = (h - 1) // 2
 bottom = h - 1 - top
@@ -70,14 +74,14 @@ cols = []
 x = 0
 
 for i, cw in enumerate(widths):
-    if i < 3:
+    if i < n:
         cols.append(
             f"{cw}x{h},{x},0["
             f"{cw}x{top},{x},0,{i*2},"
             f"{cw}x{bottom},{x},{top+1},{i*2+1}]"
         )
     else:
-        cols.append(f"{cw}x{h},{x},0,6")
+        cols.append(f"{cw}x{h},{x},0,{n*2}")
     x += cw + 1
 
 layout = f"{w}x{h},0,0" + "{" + ",".join(cols) + "}"
@@ -90,7 +94,15 @@ subprocess.run(
     ["tmux", "select-layout", f"{c:04x},{layout}"],
     check=True
 )
-'
+' $argv[1]
+end
+
+function tl7
+    __tmux_split_cols_layout 3
+end
+
+function tl5
+    __tmux_split_cols_layout 2
 end
 
 if status is-interactive
